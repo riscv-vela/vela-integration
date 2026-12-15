@@ -28,7 +28,7 @@ plus a TEE test that runs a vela-apps enclave package in the booted guest:
 |---|---|---|
 | q-vela | `qemu-system-riscv64` | q-vela README "Build QEMU", plus `--enable-virtfs` (see below) |
 | vela-fws | `fw_dynamic.bin` (OpenSBI with the Security Monitor) | vela-fws README "TEE — Building OpenSBI + Security Monitor" |
-| vela-linux | `Image`, `keystone-driver.ko` | vela-linux README "Building" |
+| vela-linux | `Image` (Keystone driver built in, `CONFIG_KEYSTONE_ENCLAVE=y`) | vela-linux README "Building" |
 | vela | `ubuntu-noble-riscv64.qcow2` | vela README, `init.sh` |
 | vela-apps | `hello.vela` (Keystone enclave package) | vela-apps README "TEE — Building the Keystone Applications" |
 
@@ -37,14 +37,13 @@ Pass criteria (a run passes, and its success record is saved, only when both tes
 | Test | Script | Passes when |
 |---|---|---|
 | `boot-test` | `compose/boot-test.sh` | booting with the q-vela, vela-fws, vela-linux and vela outputs prints the getty prompt `<hostname> login:` on the serial console |
-| `tee-test` | `compose/tee-test.sh` | after a second boot, `keystone-driver.ko` loads (`/dev/keystone_enclave` appears) and `hello.vela` exits 0 and prints `[HOST] Terminating host...` |
+| `tee-test` | `compose/tee-test.sh` | after a second boot, `/dev/keystone_enclave` is present (driver built into the kernel) and `hello.vela` exits 0 and prints `[HOST] Terminating host...` |
 
 Differences from the repositories' READMEs in the TEE test
 
-- q-vela is configured with `--enable-virtfs`, which the q-vela README does not use. The TEE test passes `keystone-driver.ko`
-  and `hello.vela` to the guest through a virtio-9p share. The same QEMU binary is used by the boot test.
-- The guest runs with `-smp 1` (`QEMU_SMP`), not `-smp 4` as in the q-vela "Launch" command. With `-smp 4` the hart that enters
-  the enclave stalls (vela-fws Security Monitor issue).
+- q-vela is configured with `--enable-virtfs`, which the q-vela README does not use. The TEE test passes `hello.vela`
+  to the guest through a virtio-9p share. The same QEMU binary is used by the boot test.
+- The guest runs with `-smp 4` (`QEMU_SMP`), matching the q-vela "Launch" command and the boot test.
 
 Excluded from stage 1
 
@@ -64,7 +63,7 @@ scripts/cache-key.sh        output cache key: <repo>-<SHA>-<build script hash>
 scripts/report.sh           report failed jobs as issues that mention the owners
 components/<repo>.sh        deps: apt package list / build <src> <out>: build
 compose/boot-test.sh        boot test
-compose/tee-test.sh         TEE test: load keystone-driver.ko and run hello.vela in the booted guest
+compose/tee-test.sh         TEE test: run hello.vela in the booted guest (Keystone driver built into the kernel)
 .github/workflows/integration.yml
 .githooks/pre-commit        commit-time SPDX check (docs/spdx.md)
 .reuse/targets.txt          files that carry SPDX tags

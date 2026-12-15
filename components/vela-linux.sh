@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 FALINUX Co., Ltd.
-# vela-linux — kernel Image + Keystone driver. Source: vela-linux/README.md "Building"
-# Outputs: <out>/Image (-kernel in q-vela Launch), <out>/keystone-driver.ko
+# vela-linux — kernel Image with the built-in Keystone driver. Source: vela-linux/README.md "Building"
+# Outputs: <out>/Image (-kernel in q-vela Launch)
+#
+# The Keystone driver moved in-tree (linux/drivers/misc/keystone/) and
+# CONFIG_KEYSTONE_ENCLAVE=y is in the riscv defconfig, so a plain defconfig
+# build links it into the kernel and /dev/keystone_enclave exists at boot --
+# there is no longer a separate linux-keystone-driver/ module to insmod.
 # shellcheck source=components/lib.sh
 source "$(dirname "$0")/lib.sh"
 
@@ -15,14 +20,12 @@ build() {
   local kmake=(make -C "$src/linux" ARCH=riscv CROSS_COMPILE="$CROSS_COMPILE")
 
   "${kmake[@]}" defconfig
-  "${kmake[@]}" -j"$JOBS" Image modules
+  # The built-in driver depends on the defconfig carrying CONFIG_KEYSTONE_ENCLAVE=y.
+  grep -q '^CONFIG_KEYSTONE_ENCLAVE=y' "$src/linux/.config" \
+    || die "CONFIG_KEYSTONE_ENCLAVE=y missing from the kernel config"
+  "${kmake[@]}" -j"$JOBS" Image
 
-  # The driver Makefile hardcodes CROSS_COMPILE=riscv64-linux-gnu- (README). Keep the kernel on the same prefix.
-  [ "$CROSS_COMPILE" = riscv64-linux-gnu- ] || die "the keystone driver supports only riscv64-linux-gnu-"
-  # The driver Makefile uses M=$(PWD). make -C does not change the PWD environment variable, so cd and run make as the README does.
-  (cd "$src/linux-keystone-driver" && make)
-
-  cp "$src/linux/arch/riscv/boot/Image" "$src/linux-keystone-driver/keystone-driver.ko" "$out/"
+  cp "$src/linux/arch/riscv/boot/Image" "$out/"
 }
 
 main "$@"

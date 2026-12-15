@@ -24,19 +24,19 @@
   <remote name="vela" fetch="https://github.com/riscv-vela/" />
   <default remote="vela" revision="main" />
 
-  <project name="q-vela"     path="q-vela"     revision="60aaab1d1f124d88f6f9f7410d4777bf20bbe170" upstream="main">
+  <project name="q-vela"     path="q-vela"     revision="478cb40c0a4259ee8104728ec7dd3081de945be8" upstream="main">
     <annotation name="owners" value="seonyoooung" />
   </project>
-  <project name="vela-fws"   path="vela-fws"   revision="7b4d09c929b550eb286f59624d9ddeb8917db9cf" upstream="main">
+  <project name="vela-fws"   path="vela-fws"   revision="07dda1b759f9b2f514a9a6dae07e296c2da9dcbb" upstream="main">
     <annotation name="owners" value="kanghayoung-76" />
   </project>
-  <project name="vela-linux" path="vela-linux" revision="a0cd7f2d81c3d691eee5f03a0477fbaf1447f9e5" upstream="main">
+  <project name="vela-linux" path="vela-linux" revision="b39b0f2667ed928e2449f08eb3074491800bdb1c" upstream="main">
     <annotation name="owners" value="KimYoungho-ETRI" />
   </project>
   <project name="vela"       path="vela"       revision="62d4922671476e1eca39af9ffcadceae4cde3132" upstream="ubuntu">
     <annotation name="owners" value="syahn0910" />
   </project>
-  <project name="vela-apps"  path="vela-apps"  revision="d5a6d748184adcbd02246cc9a967a58a5a26cbda" upstream="main">
+  <project name="vela-apps"  path="vela-apps"  revision="d3b9831b6256f6541116c68a210978ece95a9152" upstream="main">
     <annotation name="owners" value="kanghayoung-76" />
   </project>
 </manifest>
