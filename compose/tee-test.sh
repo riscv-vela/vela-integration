@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 ETRI
-# tee-test.sh — boot the same configuration as boot-test.sh, then load the Keystone
-# driver and run a vela-apps enclave package in the guest over the serial console.
+# tee-test.sh — boot the same configuration as boot-test.sh, then run a vela-apps
+# enclave package in the guest over the serial console.  The Keystone driver is
+# built into the kernel (CONFIG_KEYSTONE_ENCLAVE=y), so /dev/keystone_enclave is
+# already present at boot -- there is no module to insmod.
 #
 # Usage : compose/tee-test.sh <out>
 #   <out>/q-vela/bin/qemu-system-riscv64
 #   <out>/vela-fws/fw_dynamic.bin
-#   <out>/vela-linux/Image, <out>/vela-linux/keystone-driver.ko
+#   <out>/vela-linux/Image
 #   <out>/vela/ubuntu-noble-riscv64.qcow2
 #   <out>/vela-apps/hello.vela
 # Output: <out>/tee.log (serial), <out>/tee-qemu.log (-D)
@@ -16,7 +18,9 @@
 # Pass criterion: the package exits 0 and prints "[HOST] Terminating host...".
 #
 # Differences from boot-test.sh
-#   - -smp is QEMU_SMP (default 1). With -smp 4 the hart that enters the enclave stalls (vela-fws SM issue).
+#   - -smp is QEMU_SMP (default 4, same as boot-test.sh). The earlier -smp 1
+#     workaround for an enclave-entry stall is no longer needed now that the
+#     pinned vela-fws carries the multi-hart SM fix.
 #   - No hostfwd: files go through 9p and commands through the serial console.
 #   - QEMU_MONITOR=<path> adds a QEMU monitor on a unix socket for debugging (socat - unix:<path>).
 set -euo pipefail
@@ -24,7 +28,7 @@ set -euo pipefail
 [ $# -eq 1 ] || { echo "usage: $0 <out>" >&2; exit 2; }
 out=$(cd "$1" && pwd)
 QEMU_MEM=${QEMU_MEM:-4096}
-QEMU_SMP=${QEMU_SMP:-1}
+QEMU_SMP=${QEMU_SMP:-4}
 QEMU_MONITOR=${QEMU_MONITOR:-}
 BOOT_TIMEOUT=${BOOT_TIMEOUT:-3600}
 CMD_TIMEOUT=${CMD_TIMEOUT:-600}
@@ -34,13 +38,13 @@ share=$out/tee-share
 fifo=$out/tee.in
 
 for f in q-vela/bin/qemu-system-riscv64 vela-fws/fw_dynamic.bin vela-linux/Image \
-         vela-linux/keystone-driver.ko vela/ubuntu-noble-riscv64.qcow2 "vela-apps/$PKG"; do
+         vela/ubuntu-noble-riscv64.qcow2 "vela-apps/$PKG"; do
   [ -f "$out/$f" ] || { echo "error: $out/$f missing" >&2; exit 1; }
 done
 
 rm -rf "$share" "$fifo"
 mkdir -p "$share"
-cp "$out/vela-linux/keystone-driver.ko" "$out/vela-apps/$PKG" "$share/"
+cp "$out/vela-apps/$PKG" "$share/"
 mkfifo "$fifo"
 : >"$log"
 monitor=()
@@ -103,8 +107,10 @@ wait_for '^__READY__$' 120
 
 run "$SUDO mkdir -p /mnt/host && $SUDO mount -t 9p -o trans=virtio,version=9p2000.L host0 /mnt/host" \
   || fail "cannot mount the 9p share"
-run "$SUDO insmod /mnt/host/keystone-driver.ko && test -c /dev/keystone_enclave" \
-  || fail "cannot load keystone-driver.ko"
+# The Keystone driver is built in (CONFIG_KEYSTONE_ENCLAVE=y); the device node
+# should already exist at boot, with no module to load.
+run "test -c /dev/keystone_enclave" \
+  || fail "/dev/keystone_enclave missing (built-in keystone driver not present?)"
 echo "driver ok: /dev/keystone_enclave present"
 
 rc=0
